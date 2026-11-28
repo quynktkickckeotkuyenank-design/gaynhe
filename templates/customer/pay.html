@@ -1,0 +1,5 @@
+{% extends "customer/base.html" %}{% block body %}<div class="card">
+{% if o.pay_status == 'paid' %}<div class="ok"><div class="tick">✓</div><h2>Thanh toán thành công</h2><p>Mã đơn: <b>{{ o.code }}</b><br>Đã thanh toán: <b>{{ (o.paid_amount or o.total)|vnd }}</b></p>{% if o.status == 'cho_xac_nhan' %}<small>Đơn đang chờ xác nhận</small>{% endif %}</div>
+{% else %}<h2>Đang chờ thanh toán</h2><img class="qr" src="{{ qr }}" alt="QR thanh toán"><p>Số tiền: <b>{{ o.total|vnd }}</b><br>Nội dung chuyển khoản: <b>{{ o.code }}</b> (giữ nguyên để shop nhận đúng đơn)</p>
+<p>{{ bank.name }} · {{ bank.acc }} · {{ bank.owner }}</p><small>Trang sẽ tự cập nhật khi shop nhận được tiền. Nhớ lưu mã đơn <b>{{ o.code }}</b> để tra cứu.</small>
+<script>setInterval(()=>fetch("{{ url_for('customer.pay_status', code=o.code) }}").then(r=>r.json()).then(j=>{if(j.paid)location.reload()}),5000)</script>{% endif %}</div>{% endblock %}

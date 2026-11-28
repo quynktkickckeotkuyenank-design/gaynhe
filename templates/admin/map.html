@@ -1,0 +1,3 @@
+{% extends "admin/base.html" %}{% block body %}<h2>Bản đồ quản lý</h2><p>Bấm để mở trang quản lý; cột bên phải là file code cần sửa khi muốn đổi chức năng đó.</p>
+<table class="tbl"><tr><th>Chức năng</th><th>Mở trang</th><th>File code</th></tr>{% for l, u, f in rows %}<tr><td>{{ l }}</td><td><a class="btn sm" href="{{ u }}">Mở</a></td><td><small>{{ f }}</small></td></tr>{% endfor %}</table>
+<p>Giao diện (màu, font): <code>static/css/style.css</code> · Khung trang khách: <code>templates/customer/base.html</code> · Chi tiết: <code>docs/FILE_GUIDE.md</code></p>{% endblock %}

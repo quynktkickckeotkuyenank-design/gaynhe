@@ -1,0 +1,4 @@
+{% extends "customer/base.html" %}{% block body %}<div class="card" style="text-align:left"><h2>Xác nhận đơn hàng</h2>
+{% for p, q in lines %}<div class="row"><span>{{ p.name }} × {{ q }}</span><span>{{ (p.price * q)|vnd }}</span></div>{% endfor %}<div class="row total"><span>Tổng</span><span>{{ total|vnd }}</span></div>
+<p>Người nhận: <b>{{ f.name }}</b> · {{ f.phone }}<br>Địa chỉ: {{ f.address }}{% if f.new_address %}<br>Giao tới (mới): {{ f.new_address }}{% endif %}{% if f.note %}<br>Ghi chú: {{ f.note }}{% endif %}</p>
+<form method="post" action="{{ url_for('customer.checkout_place') }}">{{ csrf() }}<button class="btn">Xác nhận & thanh toán</button></form> <a href="{{ url_for('customer.cart') }}">← Sửa thông tin</a></div>{% endblock %}

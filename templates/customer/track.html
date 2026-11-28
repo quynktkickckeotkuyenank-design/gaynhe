@@ -1,0 +1,5 @@
+{% extends "customer/base.html" %}{% block body %}<h2>Tra cứu đơn hàng</h2>
+<form method="post" class="fld card">{{ csrf() }}<input name="q" placeholder="Mã đơn hoặc mã vận đơn SPX" required><input name="phone" placeholder="Số điện thoại đặt hàng" inputmode="tel" required><button class="btn">Tra cứu</button>{% if msg %}<p>{{ msg }}</p>{% endif %}</form>
+{% if res %}{% set o = res.o %}<div class="card" style="text-align:left;margin-top:12px"><h3>Đơn {{ o.code }}</h3><p>Ngày đặt: {{ o.created_at }}<br>Tổng tiền: <b>{{ o.total|vnd }}</b><br>Thanh toán: <b>{{ 'Đã thanh toán' if o.pay_status == 'paid' else 'Chưa thanh toán' }}</b><br>Trạng thái: <b>{{ res.status }}</b><br>Mã vận đơn SPX: {{ o.spx_code or 'Chưa có' }}</p>
+{% for i in res.lines %}<div class="row"><span>{{ i.name }} × {{ i.qty }}</span><span>{{ (i.price * i.qty)|vnd }}</span></div>{% endfor %}<h4>Lịch sử</h4>{% for e in res.events %}<div class="pill" style="text-align:left">{{ e.at }} — {{ e.text }}</div>{% endfor %}
+<small>Trạng thái vận chuyển do shop cập nhật, chưa đồng bộ tự động từ SPX.</small></div>{% endif %}{% endblock %}

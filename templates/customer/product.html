@@ -1,0 +1,7 @@
+{% extends "customer/base.html" %}{% block body %}
+<div class="card" style="text-align:left"><div class="gal">{% if imgs %}<img id="big" src="{{ url_for('static', filename='uploads/' + imgs[0].filename) }}" alt=""><div class="thumbs">{% for i in imgs %}<img src="{{ url_for('static', filename='uploads/' + i.filename) }}" data-big="{{ url_for('static', filename='uploads/' + i.filename) }}" alt="">{% endfor %}</div>{% else %}<div class="pimg">🧸</div>{% endif %}</div>
+<h2>{{ p.name }}</h2><span class="tag">{{ p.cat }}</span> <span class="tag {{ 'pre' if p.kind == 'PRE-ORDER' }}">{{ p.kind }}</span><div class="price">{{ p.price|vnd }}</div>
+<p style="white-space:pre-line">{{ p.description }}</p>
+<form method="post" action="{{ url_for('customer.cart_add') }}">{{ csrf() }}<input type="hidden" name="pid" value="{{ p.id }}">{% include "customer/_qty.html" %}
+<button class="btn" {{ 'disabled' if p.kind == 'IN STOCK' and p.stock <= 0 }}>Thêm vào giỏ</button></form></div>
+<h3>Đánh giá</h3>{% for r in revs %}<div class="pill" style="text-align:left"><b>{{ r.name }}</b><br>{{ r.content }}{% if r.image %}<br><img class="thumb" src="{{ url_for('static', filename='uploads/' + r.image) }}" alt="">{% endif %}</div>{% else %}<p>Chưa có đánh giá</p>{% endfor %}{% endblock %}

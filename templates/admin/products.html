@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}{% block body %}<h2>Sản phẩm</h2><a class="btn sm" href="{{ url_for('admin.product') }}">+ Thêm sản phẩm</a>
+{% for p in ps %}<div class="ocard {{ '' if p.active else 'no' }}"><b>{{ p.name }}</b> · {{ p.cat }} · {{ p.kind }} · nhập {{ p.cny }} tệ · bán <b>{{ p.price|vnd }}</b> · cân {{ p.kg }}kg · tồn {{ p.stock }} {{ '· ĐANG ẨN' if not p.active }}<br>
+<a class="btn sm" href="{{ url_for('admin.product', pid=p.id) }}">Sửa</a>
+<form class="inline" method="post" action="{{ url_for('admin.product_toggle', pid=p.id) }}">{{ csrf() }}<button class="btn sm">{{ 'Hiện' if not p.active else 'Ẩn' }}</button></form>
+<form class="inline" method="post" action="{{ url_for('admin.product_delete', pid=p.id) }}">{{ csrf() }}<button class="btn sm" onclick="return confirm('Xóa sản phẩm?')">Xóa</button></form></div>{% endfor %}{% endblock %}

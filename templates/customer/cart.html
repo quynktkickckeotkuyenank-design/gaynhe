@@ -1,0 +1,7 @@
+{% extends "customer/base.html" %}{% block body %}<h2>Giỏ hàng</h2>
+{% if lines %}<form method="post" action="{{ url_for('customer.cart_update') }}">{{ csrf() }}<table class="tbl">{% for p, q in lines %}<tr><td>{{ p.name }}</td><td>{{ p.price|vnd }}</td><td><input name="q_{{ p.id }}" value="{{ q }}" size="3"></td><td>{{ (p.price * q)|vnd }}</td>
+<td><button class="btn sm" formaction="{{ url_for('customer.cart_remove', pid=p.id) }}">Xóa</button></td></tr>{% endfor %}</table><p><b>Tổng: {{ total|vnd }}</b></p><button class="btn sm">Cập nhật số lượng</button></form>
+<form method="post" action="{{ url_for('customer.checkout_confirm') }}" class="fld card" style="text-align:left;margin-top:14px">{{ csrf() }}<h3>Thông tin nhận hàng</h3>
+<input name="name" placeholder="Họ tên" value="{{ f.name }}" required><input name="phone" placeholder="Số điện thoại" value="{{ f.phone }}" inputmode="tel" required>
+<textarea name="address" placeholder="Địa chỉ nhận hàng" required>{{ f.address }}</textarea><textarea name="new_address" placeholder="Địa chỉ giao hàng mới (nếu cần đổi)">{{ f.new_address }}</textarea><textarea name="note" placeholder="Ghi chú đơn hàng">{{ f.note }}</textarea><button class="btn">Kiểm tra lại thông tin</button></form>
+{% else %}<p>Giỏ hàng đang trống nè</p>{% endif %}{% endblock %}
