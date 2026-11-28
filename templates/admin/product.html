@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}{% block body %}<h2>{{ 'Sửa' if p else 'Thêm' }} sản phẩm</h2>
-<form id="pform" method="post" enctype="multipart/form-data" class="fld card" style="text-align:left" data-rate="{{ rate }}" data-perkg="{{ per_kg }}" data-dfee="{{ dfee }}">{{ csrf() }}
+<form id="pform" method="post" enctype="multipart/form-data" class="fld card" style="text-align:left" data-rate="{{ rate }}" data-perkg="{{ per_kg }}" data-dfee="{{ dfee }}" data-markup="{{ mk }}">{{ csrf() }}
 <input name="name" placeholder="Tên sản phẩm" value="{{ p.name if p }}" required>
 <select name="category_id"><option value="">— Chọn phân loại —</option>{% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if p and p.category_id == c.id }}>{{ c.name }}</option>{% endfor %}</select><input name="new_category" placeholder="…hoặc nhập phân loại MỚI (tự tạo danh mục)">
 <input name="cny" type="number" step="0.01" placeholder="Giá nhập (tệ)" value="{{ p.cny if p }}" required><input name="kg" type="number" step="0.01" placeholder="Khối lượng vận chuyển (kg) — nhập 0 nếu chưa có" value="{{ p.kg if p }}" required>

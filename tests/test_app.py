@@ -18,7 +18,7 @@ class Flow(unittest.TestCase):
         r = c.post("/admin/products/new", data={"_csrf": t, "name": "Gấu", "new_category": "Squishy", "cny": "25", "kg": "0.5", "stock": "5", "kind": "IN STOCK", "description": "mô tả",
                                                 "images": (io.BytesIO(b"\x89PNG"), "a.png")}, content_type="multipart/form-data")
         self.assertEqual(r.status_code, 302)
-        self.assertIn("117.000đ", c.get("/").text)  # 100.000 + 17.000 cân
+        self.assertIn("137.000đ", c.get("/").text)  # 100.000 x 1.2 + 17.000 cân
         t = tok(c, "/")  # khách (session riêng)
         k = app.test_client(); t = tok(k, "/")
         k.post("/cart/add", data={"_csrf": t, "pid": 1, "qty": 2}); self.assertIn("Giỏ hàng (2)", k.get("/").text)
@@ -30,11 +30,11 @@ class Flow(unittest.TestCase):
         self.assertIn("Lịch sử", k.post("/tra-cuu", data={"_csrf": t, "q": code, "phone": "0359934079"}).text)
         self.assertEqual(k.post("/webhook/sepay", json={}).status_code, 503)  # chưa có key => không xác nhận
         os.environ["SEPAY_API_KEY"] = "abc"; h = {"Authorization": "Apikey abc"}
-        self.assertEqual(k.post("/webhook/sepay", json={"id": 1, "transferType": "in", "transferAmount": 234000, "content": f"CK {code}"}).status_code, 401)
-        for _ in range(2): self.assertEqual(k.post("/webhook/sepay", headers=h, json={"id": 1, "transferType": "in", "transferAmount": 234000, "content": f"CK {code}"}).status_code, 200)
+        self.assertEqual(k.post("/webhook/sepay", json={"id": 1, "transferType": "in", "transferAmount": 274000, "content": f"CK {code}"}).status_code, 401)
+        for _ in range(2): self.assertEqual(k.post("/webhook/sepay", headers=h, json={"id": 1, "transferType": "in", "transferAmount": 274000, "content": f"CK {code}"}).status_code, 200)
         self.assertIn("Thanh toán thành công", k.get(f"/pay/{code}").text)
         self.assertEqual(c.get("/admin/").status_code, 200)
-        self.assertIn("234.000đ", c.get("/admin/").text)
+        self.assertIn("274.000đ", c.get("/admin/").text)
         for u in ("/admin/orders", f"/admin/orders/{code}", "/admin/products", "/admin/products/1", "/admin/categories", "/admin/settings", "/admin/connect/spx", "/admin/connect/payment", "/admin/map"):
             self.assertEqual(c.get(u).status_code, 200, u)
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ Sản phẩm squishy có thể bị xẹp nhẹ trong quá trình vận chuyển
 Nếu có bất kỳ vấn đề nào, đừng ngần ngại nhắn shop để được hỗ trợ nhanh chóng và tận tình nhé
 Mọi người hãy giữ gìn sản phẩm cẩn thận, tránh để gần nhiệt cao, ẩm ướt hoặc vật sắc nhọn nhé ạ"""
 DEFAULTS = {
-    "rate": "4000", "per_kg": "33000", "default_fee": "4000", "rules": RULES,
+    "rate": "4000", "markup": "1.2", "per_kg": "33000", "default_fee": "4000", "rules": RULES,
     "social": "Facebook|https://www.facebook.com/share/1LLTvYyDj4/?mibextid=wwXIfr\nInstagram|https://www.instagram.com/winenieeeee_?knvt=MXRsZ204dms5Z3RoZw%3D%3D&utm_source=qr\nThreads|https://www.threads.com/@winenieeeee_?igshid=NTc4MTIwNjQ2YQ==\nZalo|https://zalo.me/0359934079",
     "bank_bin": "BIDV", "bank_name_short": "BIDV", "bank_account": "8800067380", "bank_owner": "LE NGOC QUYNH ANH",
 }

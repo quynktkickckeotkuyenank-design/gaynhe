@@ -13,8 +13,11 @@ def ship_component(kg, per_kg=33000, default_fee=4000):
     """Phần tiền cân cộng vào giá: kg > 0 -> tính theo cân; kg = 0 -> chỉ phí mặc định 4.000đ."""
     return weight_fee(kg, per_kg) if Decimal(str(kg or 0)) > 0 else int(default_fee)
 
-def suggest(cny, rate, kg, per_kg=33000, default_fee=4000):
-    """Luôn tính lại từ giá tệ + tỉ giá + cân (không tính từ giá đã lưu) => không bao giờ cộng phí cân 2 lần."""
-    cost = int(round(float(cny or 0) * float(rate)))
+def suggest(cny, rate, kg, per_kg=33000, default_fee=4000, markup=1.2):
+    """Giá bán dự kiến = (giá tệ x tỉ giá) x HỆ SỐ 120% (làm tròn lên nghìn) + tiền cân.
+    Hệ số chỉ nhân vào tiền hàng, KHÔNG nhân vào tiền cân. Luôn tính lại từ giá tệ + tỉ giá + cân => không cộng phí cân 2 lần.
+    cost = giá vốn thật (chưa nhân hệ số) dùng để tính lợi nhuận."""
+    cost = int(round(Decimal(str(cny or 0)) * Decimal(str(rate))))
+    goods = int(math.ceil(Decimal(cost) * Decimal(str(markup)) / 1000) * 1000)
     fee = ship_component(kg, per_kg, default_fee)
-    return {"cost": cost, "ship_fee": fee, "price": cost + fee}
+    return {"cost": cost, "goods": goods, "ship_fee": fee, "price": goods + fee}

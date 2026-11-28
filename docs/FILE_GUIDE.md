@@ -7,7 +7,7 @@
 | Khung trang khách (header, footer, nút Zalo) | `templates/customer/base.html` |
 | Trang chủ / danh mục / sản phẩm / giỏ / xác nhận / QR / tra cứu | `templates/customer/*.html` |
 | Giao diện admin | `templates/admin/*.html` |
-| **Công thức giá & tiền cân** (4k, 33k/kg, làm tròn) | `services/pricing.py` |
+| **Công thức giá & tiền cân** (x120%, 4k, 33k/kg, làm tròn) | `services/pricing.py` (hệ số 1.2 chỉnh ở Admin > Cài đặt) |
 | Tỉ giá, tiền/kg, phí mặc định, rule mua hàng, social (thêm TikTok), ngân hàng | Admin > Cài đặt (lưu trong database) |
 | Thêm danh mục | Admin > Danh mục (hoặc gõ "phân loại mới" khi thêm sản phẩm) |
 | Tạo đơn, trạng thái, hủy đơn, chống đơn trùng | `services/orders.py` |

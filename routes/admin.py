@@ -33,7 +33,7 @@ def drop_file(name):
         pass
 
 def prices():
-    return float(setting("rate", 4000)), int(setting("per_kg", 33000)), int(setting("default_fee", 4000))
+    return float(setting("rate", 4000)), int(setting("per_kg", 33000)), int(setting("default_fee", 4000)), float(setting("markup", 1.2))
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
@@ -142,7 +142,7 @@ def products():
 @bp.route("/products/<int:pid>", methods=["GET", "POST"])
 @admin_required
 def product(pid=None):
-    db = get_db(); rate, per_kg, dfee = prices()
+    db = get_db(); rate, per_kg, dfee, mk = prices()
     p = db.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone() if pid else None
     if pid and not p:
         return redirect(url_for("admin.products"))
@@ -158,7 +158,7 @@ def product(pid=None):
             flash("Nhập đủ giá nhập (tệ), khối lượng (kg, nhập 0 nếu chưa có) và tồn kho"); return redirect(request.url)
         if not (name and desc and cid and f.get("kind") in ("PRE-ORDER", "IN STOCK")) or min(cny, kg, stock) < 0:
             flash("Thiếu: tên, phân loại, mô tả hoặc trạng thái"); return redirect(request.url)
-        s = pricing.suggest(cny, rate, kg, per_kg, dfee)
+        s = pricing.suggest(cny, rate, kg, per_kg, dfee, mk)
         price = s["price"] if (not f.get("price") or f.get("reprice")) else int(f["price"])
         vals = (name, cid, cny, s["cost"], kg, s["ship_fee"], price, stock, f["kind"], desc)
         if p:
@@ -171,7 +171,7 @@ def product(pid=None):
                 n += 1; db.execute("INSERT INTO product_images(product_id,filename,sort) VALUES(?,?,?)", (pid, nm, n))
         db.commit(); flash("Đã lưu sản phẩm")
         return redirect(url_for("admin.product", pid=pid))
-    ctx = dict(p=p, cats=db.execute("SELECT * FROM categories ORDER BY name").fetchall(), rate=rate, per_kg=per_kg, dfee=dfee, imgs=[], revs=[])
+    ctx = dict(p=p, cats=db.execute("SELECT * FROM categories ORDER BY name").fetchall(), rate=rate, per_kg=per_kg, dfee=dfee, mk=mk, imgs=[], revs=[])
     if p:
         ctx["imgs"] = db.execute("SELECT * FROM product_images WHERE product_id=? ORDER BY sort,id", (pid,)).fetchall()
         ctx["revs"] = db.execute("SELECT * FROM reviews WHERE product_id=? ORDER BY id DESC", (pid,)).fetchall()
@@ -232,17 +232,17 @@ def review_act(rid, act):
 @admin_required
 def settings():
     if request.method == "POST":
-        for k in ("rate", "per_kg", "default_fee", "rules", "social", "bank_bin", "bank_name_short", "bank_account", "bank_owner"):
+        for k in ("rate", "markup", "per_kg", "default_fee", "rules", "social", "bank_bin", "bank_name_short", "bank_account", "bank_owner"):
             if k in request.form: set_setting(k, request.form[k].strip() if k not in ("rules", "social") else request.form[k])
         flash("Đã lưu cài đặt"); return redirect(url_for("admin.settings"))
-    return render_template("admin/settings.html", s={k: setting(k) for k in ("rate", "per_kg", "default_fee", "rules", "social", "bank_bin", "bank_name_short", "bank_account", "bank_owner")})
+    return render_template("admin/settings.html", s={k: setting(k) for k in ("rate", "markup", "per_kg", "default_fee", "rules", "social", "bank_bin", "bank_name_short", "bank_account", "bank_owner")})
 
 @bp.route("/settings/reprice", methods=["POST"])
 @admin_required
 def reprice():  # áp tỉ giá mới cho TẤT CẢ sản phẩm (tính lại từ giá tệ + cân, không cộng chồng)
-    db = get_db(); rate, per_kg, dfee = prices()
+    db = get_db(); rate, per_kg, dfee, mk = prices()
     for p in db.execute("SELECT id,cny,kg FROM products"):
-        s = pricing.suggest(p["cny"], rate, p["kg"], per_kg, dfee)
+        s = pricing.suggest(p["cny"], rate, p["kg"], per_kg, dfee, mk)
         db.execute("UPDATE products SET cost=?, ship_fee=?, price=? WHERE id=?", (s["cost"], s["ship_fee"], s["price"], p["id"]))
     db.commit(); flash("Đã áp tỉ giá mới cho tất cả sản phẩm"); return redirect(url_for("admin.settings"))
 
