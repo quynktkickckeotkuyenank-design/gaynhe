@@ -49,6 +49,24 @@ def add_product(c, t, **kw):
     d = {"_csrf": t, "name": "x", "new_category": "Quần áo", "cny": "20", "kg": "0", "stock": "0", "kind": "IN STOCK", "description": "mô tả", "keywords": ""}; d.update(kw)
     return c.post("/admin/products/new", data=d)
 
+class DeleteOrders(unittest.TestCase):
+    def test_delete(self):
+        c, t = admin_client(); add_product(c, t, name="Hàng xóa", new_category="Xóa", description="x", stock="5")
+        pid = [p for p in range(1, 60) if "Hàng xóa" in c.get(f"/admin/products/{p}").text][0]
+        def order():
+            k = app.test_client(); kt = tok(k, "/"); k.post("/cart/add", data={"_csrf": kt, "pid": pid, "qty": 2})
+            k.post("/checkout/confirm", data={"_csrf": kt, "name": "B", "phone": "0901234568", "address": "HCM"})
+            return k.post("/checkout/place", data={"_csrf": kt}).headers["Location"].split("/")[-1]
+        a, b = order(), order(); self.assertIn('value="1"', c.get(f"/admin/products/{pid}").text)  # 5 - 2 - 2 = 1
+        c.post(f"/admin/orders/{b}/delete", data={"_csrf": t}); self.assertNotIn(f'value="{b}"', c.get("/admin/orders").text)
+        self.assertIn('value="3"', c.get(f"/admin/products/{pid}").text)  # đơn chờ chưa trả tiền: hoàn lại tồn kho
+        self.assertGreater(int(order()), int(b))  # mã đơn KHÔNG bị dùng lại sau khi xóa đơn cuối
+        c.post(f"/admin/orders/{a}", data={"_csrf": t, "do": "pay"}); c.post(f"/admin/orders/{a}", data={"_csrf": t, "do": "status", "status": "da_xac_nhan"})
+        c.post(f"/admin/orders/{a}/delete", data={"_csrf": t}); self.assertIn(f'value="{a}"', c.get("/admin/orders").text)  # đang xử lý + đã trả tiền: không xóa được
+        c.post(f"/admin/orders/{a}", data={"_csrf": t, "do": "status", "status": "giao_thanh_cong"})
+        c.post("/admin/orders/bulk", data={"_csrf": t, "do": "delete", "codes": [a]}); self.assertNotIn(f'value="{a}"', c.get("/admin/orders").text)
+        self.assertTrue([f for f in os.listdir(os.path.join(os.path.dirname(os.environ["DB_PATH"]), "backups")) if f.startswith("truoc-xoa-don")])
+
 class SizeChart(unittest.TestCase):
     def test_size_chart(self):  # 2.2–2.7
         import json

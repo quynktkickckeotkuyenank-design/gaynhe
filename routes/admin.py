@@ -20,6 +20,13 @@ def admin_required(f):
         return f(*a, **k) if session.get("admin") else redirect(url_for("admin.login"))
     return w
 
+def backup_db():
+    """Sao lưu database trước khi xóa đơn (giữ 30 bản gần nhất) để lỡ tay vẫn khôi phục được."""
+    d = os.path.join(os.path.dirname(config.DB_PATH), "backups"); os.makedirs(d, exist_ok=True)
+    out = sqlite3.connect(os.path.join(d, time.strftime("truoc-xoa-don-%Y%m%d-%H%M%S.db"))); get_db().backup(out); out.close()
+    for f in sorted(x for x in os.listdir(d) if x.startswith("truoc-xoa-don"))[:-30]:
+        os.remove(os.path.join(d, f))
+
 def prices():
     return float(setting("rate", 4000)), int(setting("per_kg", 33000)), int(setting("default_fee", 4000)), float(setting("markup", 1.2))
 
@@ -69,10 +76,30 @@ def orders():
 @bp.route("/orders/bulk", methods=["POST"])
 @admin_required
 def orders_bulk():
-    db = get_db(); v = 1 if request.form.get("do") == "done" else 0
-    for c in request.form.getlist("codes"):
+    db = get_db(); do, codes = request.form.get("do"), request.form.getlist("codes")
+    if do == "delete":
+        if not codes:
+            flash("Chưa chọn đơn nào")
+        else:
+            backup_db(); n = sum(S.delete_order(db, c) for c in codes)
+            flash(f"Đã xóa {n} đơn" + (f"; {len(codes) - n} đơn chưa xóa vì đang xử lý hoặc đã thanh toán (hãy hoàn tất hoặc hủy trước)" if n < len(codes) else ""))
+        return redirect(url_for("admin.orders"))
+    v = 1 if do == "done" else 0
+    for c in codes:
         db.execute("UPDATE orders SET done=? WHERE code=?", (v, c))
     db.commit(); return redirect(url_for("admin.orders"))
+
+@bp.route("/orders/<code>/delete", methods=["POST"])
+@admin_required
+def order_delete(code):
+    db = get_db(); o = db.execute("SELECT * FROM orders WHERE code=?", (code,)).fetchone()
+    if not o:
+        return redirect(url_for("admin.orders"))
+    ok, why = S.deletable(o)
+    if not ok:
+        flash(why); return redirect(url_for("admin.order", code=code))
+    backup_db(); S.delete_order(db, code); flash(f"Đã xóa đơn {code}")
+    return redirect(url_for("admin.orders"))
 
 @bp.route("/orders/<code>", methods=["GET", "POST"])
 @admin_required
@@ -102,7 +129,7 @@ def order(code):
                 flash(f"{e}. Dùng ô nhập mã vận đơn thủ công bên dưới.")
         return redirect(url_for("admin.order", code=code))
     return render_template("admin/order.html", o=o, items=items, ST=S.STATUS, events=db.execute("SELECT * FROM order_events WHERE order_code=? ORDER BY id DESC", (code,)).fetchall(),
-                           spx_ok=spx.is_connected(), est_fee=sum(i["ship_fee"] * i["qty"] for i in items))
+                           spx_ok=spx.is_connected(), can_delete=S.deletable(o),  est_fee=sum(i["ship_fee"] * i["qty"] for i in items))
 
 # ---------- Màu sắc / size / tồn kho theo biến thể ----------
 @bp.route("/products/<int:pid>/colors", methods=["POST"])

@@ -1,5 +1,6 @@
 """Tạo đơn, mã đơn tăng dần, nội dung chuyển khoản, trạng thái, thanh toán, hủy đơn."""
 import re, sqlite3
+from services.uploads import drop_file
 from collections import OrderedDict
 from services.search import norm
 
@@ -34,11 +35,13 @@ def create_order(db, lines, info, idem):
             raise ValueError(f"'{label}' chỉ còn {l['stock']} cái")
     total = sum(l["p"]["price"] * l["qty"] for l in lines)
     for _ in range(6):  # mã đơn = số thứ tự tăng dần, UNIQUE nên không bao giờ trùng
-        seq = db.execute("SELECT COALESCE(MAX(seq),0)+1 FROM orders").fetchone()[0]
+        last = db.execute("SELECT value FROM settings WHERE key='last_seq'").fetchone()  # nhớ số cuối đã dùng => xóa đơn rồi cũng KHÔNG bị dùng lại mã cũ
+        seq = max(db.execute("SELECT COALESCE(MAX(seq),0) FROM orders").fetchone()[0], int(last["value"]) if last else 0) + 1
         code = f"{seq:06d}"
         try:
             db.execute("INSERT INTO orders(code,seq,name,phone,address,new_address,note,total,idem_key,transfer_content) VALUES(?,?,?,?,?,?,?,?,?,?)",
                        (code, seq, info["name"], info["phone"], info["address"], info["new_address"], info["note"], total, idem, transfer_content(info["name"], info["phone"], code)))
+            db.execute("INSERT INTO settings(key,value) VALUES('last_seq',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(seq),))
             break
         except sqlite3.IntegrityError:
             db.rollback()
@@ -81,3 +84,22 @@ def cancel(db, code):
         else:
             db.execute("UPDATE products SET stock=stock+? WHERE id=?", (i["qty"], i["product_id"]))
     set_status(db, code, "da_huy")
+
+def deletable(o):
+    """Đơn nào được xóa: đã hủy / đã hoàn tất / hoàn hàng / giao thất bại / đơn chờ xác nhận mà CHƯA thanh toán. Đơn đã trả tiền và đang xử lý thì không."""
+    if o["status"] in ("da_huy", "da_hoan", "giao_that_bai", "giao_thanh_cong"):
+        return True, ""
+    if o["status"] == "cho_xac_nhan" and o["pay_status"] != "paid":
+        return True, ""
+    return False, "Đơn đang xử lý hoặc đã thanh toán, hãy hoàn tất hoặc hủy đơn trước khi xóa"
+
+def delete_order(db, code):
+    """Xóa hẳn đơn + chi tiết + lịch sử + ảnh bill. Đơn chờ xác nhận chưa trả tiền thì hoàn lại tồn kho. Đánh giá của khách vẫn giữ."""
+    o = db.execute("SELECT * FROM orders WHERE code=?", (code,)).fetchone()
+    if not o or not deletable(o)[0]:
+        return False
+    if o["status"] == "cho_xac_nhan":
+        cancel(db, code)  # hoàn tồn kho các mặt hàng IN STOCK
+    db.execute("DELETE FROM order_items WHERE order_code=?", (code,)); db.execute("DELETE FROM order_events WHERE order_code=?", (code,)); db.execute("DELETE FROM orders WHERE code=?", (code,))
+    db.commit(); drop_file(o["bill"])
+    return True

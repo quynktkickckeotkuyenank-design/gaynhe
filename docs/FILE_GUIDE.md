@@ -35,3 +35,4 @@
 | Lưu ảnh (review, bill, màu) | `services/uploads.py` |
 | Bảng size (quần áo, nón, giày, tùy chỉnh), mẫu bảng size | dữ liệu/kiểm tra: `services/sizechart.py` (cả các mẫu khởi tạo `PRESETS`); trình sửa của admin: `static/js/sizechart.js` + khối "Bảng size" trong `templates/admin/product.html`; route: `routes/admin.py` (sizechart_save); popup khách: `templates/customer/product.html` + `static/js/shop.js` |
 | Hoạt ảnh tích xanh + sao khi thanh toán / bấm "Mình đã chuyển khoản" | khung: `templates/customer/_success.html`; chuyển động: cuối `static/css/style.css` (mục "Hoạt ảnh tích xanh"); logic trạng thái: `templates/customer/pay.html` + `routes/customer.py` (pay_claim) |
+| Xóa đơn hàng (một đơn / nhiều đơn), quy tắc đơn nào được xóa | `services/orders.py` (deletable, delete_order) + `routes/admin.py` (order_delete, orders_bulk) + nút trong `templates/admin/orders.html`, `order.html` |
