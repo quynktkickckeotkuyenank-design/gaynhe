@@ -158,3 +158,25 @@ class Features(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class SizePrices(unittest.TestCase):
+    def test_size_prices(self):
+        import json, re as _re
+        c, t = admin_client(); add_product(c, t, name="Áo giá size", new_category="Quần áo", description="áo", price="100000")
+        pid = [p for p in range(1, 80) if "Áo giá size" in c.get(f"/admin/products/{p}").text][0]
+        c.post(f"/admin/products/{pid}/variants", data={"_csrf": t, "do": "add", "color": "", "sizes": "S,M,L,XL", "stock": "9"})
+        r = c.post(f"/admin/products/{pid}/sizeprices", data={"_csrf": t, "size": ["S", "M", "L", "XL"], "val": ["", "", "120.000đ", "+50000"]}); self.assertEqual(r.status_code, 302)
+        opts = lambda cl: json.loads(_re.search(r'id="opts">(.*?)</script>', cl.get(f"/p/{pid}").text, _re.S).group(1))
+        k = app.test_client(); prices = {i["size"]: i["price"] for g in opts(k)["groups"] for i in g["items"]}
+        self.assertEqual(prices, {"S": 100000, "M": 100000, "L": 120000, "XL": 150000})
+        self.assertIn('value="100000"', c.get(f"/admin/products/{pid}").text)  # giá gốc không đổi
+        pg = k.get(f"/p/{pid}").text; self.assertIn('id="pprice"', pg); self.assertIn("100.000đ – 150.000đ", pg); self.assertIn("Từ 100.000đ", k.get("/").text)
+        kt = tok(k, "/"); k.post("/cart/add", data={"_csrf": kt, "pid": pid, "qty": 2, "size": "L"}); k.post("/cart/add", data={"_csrf": kt, "pid": pid, "qty": 1, "size": "S"})
+        k.post("/cart/add", data={"_csrf": kt, "pid": pid, "qty": 1, "size": "XL"}); cart = k.get("/cart").text
+        self.assertIn("120.000đ", cart); self.assertIn("150.000đ", cart); self.assertIn("490.000đ", cart)  # 2x120 + 100 + 150
+        k.post("/checkout/confirm", data={"_csrf": kt, "name": "C", "phone": "0901234569", "address": "HCM"}); code = k.post("/checkout/place", data={"_csrf": kt}).headers["Location"].split("/")[-1]
+        od = c.get(f"/admin/orders/{code}").text
+        for s in ("240.000đ", "100.000đ", "150.000đ", "490.000đ"): self.assertIn(s, od)
+        c.post(f"/admin/products/{pid}/sizeprices", data={"_csrf": t, "size": ["S", "L", "XL"], "val": ["", "abc", "+60000"]})  # nhập sai: giữ giá cũ; XL +60k
+        prices = {i["size"]: i["price"] for g in opts(k)["groups"] for i in g["items"]}; self.assertEqual((prices["L"], prices["XL"]), (120000, 160000))
+        self.assertIn("150.000đ", c.get(f"/admin/orders/{code}").text)  # đơn cũ giữ đúng giá lúc đặt

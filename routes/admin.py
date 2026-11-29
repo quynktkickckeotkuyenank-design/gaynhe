@@ -1,5 +1,5 @@
 """Giao diện ADMIN (đăng nhập bằng biến môi trường ADMIN_PASSWORD)."""
-import hmac, json, os, time, uuid
+import hmac, json, os, re, time, uuid
 from functools import wraps
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
 from werkzeug.utils import secure_filename
@@ -7,7 +7,7 @@ import config
 from db import get_db, setting, set_setting
 from integrations import sepay, spx
 import sqlite3
-from services import orders as S, pricing, reports, sizechart
+from services import orders as S, pricing, reports, sizechart, variants as V
 from services.uploads import save_image, drop_file
 from services.search import norm
 
@@ -176,6 +176,39 @@ def variants(pid):
         db.execute("DELETE FROM product_variants WHERE id=? AND product_id=?", (request.args.get("id", type=int), pid))
     db.commit(); return redirect(url_for("admin.product", pid=pid))
 
+# ---------- Giá riêng theo size ----------
+@bp.route("/products/<int:pid>/sizeprices", methods=["POST"])
+@admin_required
+def size_prices(pid):
+    db = get_db(); p = db.execute("SELECT price FROM products WHERE id=?", (pid,)).fetchone()
+    if not p:
+        return redirect(url_for("admin.products"))
+    present = {r["size"] for r in db.execute("SELECT DISTINCT size FROM product_variants WHERE product_id=? AND size<>''", (pid,))}
+    old = {r["size"]: r for r in db.execute("SELECT * FROM product_size_prices WHERE product_id=?", (pid,))}
+    new, bad = {}, []
+    for size, raw in zip(request.form.getlist("size"), request.form.getlist("val")):
+        v = re.sub(r"[\s.,đĐ]", "", raw or "")  # "120.000đ" -> 120000 ; để trống = dùng giá gốc
+        if size not in present or not v:
+            continue
+        try:
+            n = int(v)
+            if v[0] in "+-":
+                if p["price"] + n < 0: raise ValueError
+                new[size] = (None, n)
+            elif n >= 0:
+                new[size] = (n, None)
+            else:
+                raise ValueError
+        except ValueError:
+            bad.append(size)
+            if size in old: new[size] = (old[size]["price"], old[size]["delta"])  # nhập sai thì giữ giá cũ
+    db.execute("DELETE FROM product_size_prices WHERE product_id=?", (pid,))
+    for size, (price, delta) in new.items():
+        db.execute("INSERT INTO product_size_prices(product_id,size,price,delta) VALUES(?,?,?,?)", (pid, size, price, delta))
+    db.commit()
+    flash("Đã lưu giá theo size" + (f". Size {', '.join(bad)} nhập chưa đúng nên giữ nguyên giá cũ" if bad else ""))
+    return redirect(url_for("admin.product", pid=pid))
+
 # ---------- Bảng size ----------
 @bp.route("/products/<int:pid>/sizechart", methods=["POST"])
 @admin_required
@@ -282,11 +315,16 @@ def product(pid=None):
             if t: db.execute("UPDATE products SET size_chart=? WHERE id=?", (t["data"], pid))
         db.commit(); flash("Đã lưu sản phẩm")
         return redirect(url_for("admin.product", pid=pid))
-    ctx = dict(p=p, cats=db.execute("SELECT * FROM categories ORDER BY name").fetchall(), rate=rate, per_kg=per_kg, dfee=dfee, mk=mk, imgs=[], revs=[], colors=[], variants=[], chart=None, presets=sizechart.PRESETS, tpls=db.execute("SELECT id,name FROM size_templates ORDER BY name").fetchall())
+    ctx = dict(p=p, cats=db.execute("SELECT * FROM categories ORDER BY name").fetchall(), rate=rate, per_kg=per_kg, dfee=dfee, mk=mk, imgs=[], revs=[], colors=[], variants=[], sizes=[], chart=None, presets=sizechart.PRESETS, tpls=db.execute("SELECT id,name FROM size_templates ORDER BY name").fetchall())
     if p:
         ctx["imgs"] = db.execute("SELECT * FROM product_images WHERE product_id=? ORDER BY sort,id", (pid,)).fetchall()
         ctx["revs"] = db.execute("SELECT * FROM reviews WHERE product_id=? AND order_code IS NULL ORDER BY id DESC", (pid,)).fetchall()
         ctx["chart"] = sizechart.load(p["size_chart"])
+        srows = {r["size"]: r for r in db.execute("SELECT * FROM product_size_prices WHERE product_id=?", (pid,))}
+        seen = []
+        for v in db.execute("SELECT size FROM product_variants WHERE product_id=? AND size<>'' ORDER BY color,id", (pid,)):
+            if v["size"] not in seen: seen.append(v["size"])
+        ctx["sizes"] = [{"size": s, "eff": V.size_price(db, p, s), "raw": "" if not srows.get(s) else (str(srows[s]["price"]) if srows[s]["price"] is not None else f"{srows[s]['delta']:+d}" if srows[s]["delta"] is not None else "")} for s in seen]
         ctx["colors"] = db.execute("SELECT * FROM product_colors WHERE product_id=? ORDER BY id", (pid,)).fetchall()
         ctx["variants"] = db.execute("SELECT * FROM product_variants WHERE product_id=? ORDER BY color,id", (pid,)).fetchall()
     return render_template("admin/product.html", **ctx)

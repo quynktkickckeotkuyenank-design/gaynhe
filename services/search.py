@@ -32,6 +32,7 @@ def search(db, q, limit=None):
     return res[:limit] if limit else res
 
 def decorate(db, rows):
-    """Trả về (trạng thái còn hàng theo id, tập id có màu/size)."""
+    """Trả về (trạng thái còn hàng theo id, tập id có màu/size, khoảng giá (thấp nhất, cao nhất) theo id)."""
+    from services.variants import price_range
     hv = {r["product_id"] for r in db.execute("SELECT DISTINCT product_id FROM product_variants")}
-    return {p["id"]: avail(db, p) for p in rows}, hv
+    return {p["id"]: avail(db, p) for p in rows}, hv, {p["id"]: price_range(db, p) for p in rows}

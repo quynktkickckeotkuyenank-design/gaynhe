@@ -1,6 +1,6 @@
 {% extends "customer/base.html" %}{% block body %}
 <div class="card" style="text-align:left"><div class="gal">{% if imgs %}<img id="big" src="{{ url_for('static', filename='uploads/' + imgs[0].filename) }}" alt=""><div class="thumbs">{% for i in imgs %}<img src="{{ url_for('static', filename='uploads/' + i.filename) }}" data-big="{{ url_for('static', filename='uploads/' + i.filename) }}" alt="">{% endfor %}</div>{% else %}<img id="big" alt="" style="display:none"><div class="pimg">🧸</div>{% endif %}</div>
-<h2>{{ p.name }}</h2><span class="tag">{{ p.cat }}</span> <span class="tag {{ 'pre' if p.kind == 'PRE-ORDER' }}">{{ p.kind }}</span> <span class="tag {{ 'out' if av == 'Hết hàng' }}">{{ av }}</span><div class="price">{{ p.price|vnd }}</div>
+<h2>{{ p.name }}</h2><span class="tag">{{ p.cat }}</span> <span class="tag {{ 'pre' if p.kind == 'PRE-ORDER' }}">{{ p.kind }}</span> <span class="tag {{ 'out' if av == 'Hết hàng' }}">{{ av }}</span><div class="price" id="pprice">{{ prange[0]|vnd }}{{ ' – ' ~ (prange[1]|vnd) if prange[0] != prange[1] }}</div>
 {% if stats.n %}<div class="stars">★ {{ stats.avg }}/5 · <a href="#reviews">{{ stats.n }} đánh giá</a></div>{% endif %}
 <p style="white-space:pre-line">{{ p.description }}</p>
 <form method="post" action="{{ url_for('customer.cart_add') }}">{{ csrf() }}<input type="hidden" name="pid" value="{{ p.id }}">

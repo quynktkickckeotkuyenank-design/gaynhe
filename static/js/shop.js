@@ -38,6 +38,9 @@ document.addEventListener("click", e => {
   const el = document.getElementById("opts"); if (!el) return;
   const O = JSON.parse(el.textContent), box = document.getElementById("pick"), btn = document.getElementById("addbtn"), info = document.getElementById("stockinfo");
   let color = O.has_color ? null : "", size = O.has_size ? null : "";
+  const priceEl = document.getElementById("pprice"), fmt = n => Math.round(n).toLocaleString("vi-VN") + "đ";
+  const all = O.groups.flatMap(g => g.items.map(i => i.price)), lo = Math.min(...all), hi = Math.max(...all);
+  const rangeText = lo === hi ? fmt(lo) : fmt(lo) + " – " + fmt(hi);
   const out = it => O.enforce && it.stock <= 0;
   const mk = (cls, label, dis, fn, hex) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.disabled = dis; b.onclick = fn;
     if (hex !== undefined) { const i = document.createElement("i"); i.style.background = hex || "#eee"; b.appendChild(i); } b.appendChild(document.createTextNode(label)); return b; };
@@ -57,6 +60,7 @@ document.addEventListener("click", e => {
     document.getElementById("fcolor").value = color || ""; document.getElementById("fsize").value = size || "";
     info.textContent = it ? (O.enforce ? "Còn " + it.stock + " sản phẩm" : "") : "Vui lòng chọn " + [O.has_color && color === null ? "màu sắc" : "", O.has_size && size === null ? "size" : ""].filter(Boolean).join(" và ") + " trước khi thêm vào giỏ";
     btn.disabled = !it || out(it);
+    if (priceEl) priceEl.textContent = it ? fmt(it.price) : rangeText;  // giá đổi ngay khi khách đổi size
   }
   render();
 })();

@@ -29,11 +29,11 @@ def cart_lines(db):
             if not v:
                 continue  # biến thể đã bị admin xóa
         img = (V.color_image(db, p["id"], color) if color else None) or p["cover"]
-        lines.append(dict(key=key, p=p, qty=q, color=color, size=size, vid=v["id"] if v else None, image=img, stock=v["stock"] if v else p["stock"]))
+        lines.append(dict(key=key, p=p, qty=q, color=color, size=size, vid=v["id"] if v else None, image=img, stock=v["stock"] if v else p["stock"], unit=V.size_price(db, p, size if v else "")))
     return lines
 
 def total_of(lines):
-    return sum(l["p"]["price"] * l["qty"] for l in lines)
+    return sum(l["unit"] * l["qty"] for l in lines)
 
 def mine(code):
     return code in session.get("my_orders", [])
@@ -47,31 +47,31 @@ def remember(code):
 def home():
     db = get_db(); cur = request.args.get("c", type=int)
     sql = f"SELECT p.*, {COVER} FROM products p WHERE active=1" + (" AND category_id=?" if cur else "") + " ORDER BY id DESC"
-    prods = db.execute(sql, (cur,) if cur else ()).fetchall(); av, hv = decorate(db, prods)
-    return render_template("customer/home.html", products=prods, av=av, hv=hv, cur=cur, cats=db.execute("SELECT * FROM categories WHERE hidden=0 ORDER BY name").fetchall())
+    prods = db.execute(sql, (cur,) if cur else ()).fetchall(); av, hv, pr = decorate(db, prods)
+    return render_template("customer/home.html", products=prods, av=av, hv=hv, pr=pr, cur=cur, cats=db.execute("SELECT * FROM categories WHERE hidden=0 ORDER BY name").fetchall())
 
 @bp.route("/tim-kiem")
 def find():
-    db = get_db(); q = request.args.get("q", "").strip()[:80]; res = search(db, q); av, hv = decorate(db, res)
-    return render_template("customer/search.html", q=q, products=res, av=av, hv=hv)
+    db = get_db(); q = request.args.get("q", "").strip()[:80]; res = search(db, q); av, hv, pr = decorate(db, res)
+    return render_template("customer/search.html", q=q, products=res, av=av, hv=hv, pr=pr)
 
 @bp.route("/api/search")
 def api_search():
     db = get_db(); res = search(db, request.args.get("q", "")[:80], 6)
-    return jsonify([dict(id=p["id"], name=p["name"], price=f"{p['price']:,}".replace(",", ".") + "đ", status=avail(db, p), img=upload_url(p["cover"]) if p["cover"] else "") for p in res])
+    return jsonify([dict(id=p["id"], name=p["name"], price=("Từ " if V.price_range(db, p)[0] != V.price_range(db, p)[1] else "") + f"{V.price_range(db, p)[0]:,}".replace(",", ".") + "đ", status=avail(db, p), img=upload_url(p["cover"]) if p["cover"] else "") for p in res])
 
 @bp.route("/p/<int:pid>")
 def product(pid):
     db = get_db()
     p = db.execute("SELECT p.*, c.name AS cat FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.active=1", (pid,)).fetchone() or abort(404)
     imgs = db.execute("SELECT filename FROM product_images WHERE product_id=? ORDER BY sort,id", (pid,)).fetchall()
-    opts = V.options(db, pid, upload_url, p["kind"] == "IN STOCK")
+    opts = V.options(db, pid, upload_url, p["kind"] == "IN STOCK", p)
     allrev = db.execute("SELECT * FROM reviews WHERE product_id=? AND hidden=0 ORDER BY id DESC", (pid,)).fetchall()
     rated = [r for r in allrev if r["rating"]]
     star, only_img = request.args.get("star", type=int), request.args.get("img")
     shown = [r for r in allrev if (not star or r["rating"] == star) and (not only_img or r["image"])]
     stats = dict(n=len(rated), avg=round(sum(r["rating"] for r in rated) / len(rated), 1) if rated else 0, dist={s: sum(1 for r in rated if r["rating"] == s) for s in (5, 4, 3, 2, 1)})
-    return render_template("customer/product.html", p=p, imgs=imgs, opts=opts, revs=shown, stats=stats, star=star, only_img=only_img, av=avail(db, p), chart=sizechart.for_display(sizechart.load(p["size_chart"])))
+    return render_template("customer/product.html", p=p, imgs=imgs, opts=opts, revs=shown, stats=stats, star=star, only_img=only_img, av=avail(db, p), chart=sizechart.for_display(sizechart.load(p["size_chart"])), prange=V.price_range(db, p))
 
 @bp.route("/p/<int:pid>/review", methods=["POST"])
 def review(pid):

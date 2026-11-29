@@ -33,7 +33,7 @@ def create_order(db, lines, info, idem):
         if l["p"]["kind"] == "IN STOCK" and l["stock"] < l["qty"]:
             label = l["p"]["name"] + (f" ({l['color']} {l['size']})".replace("  ", " ") if l["color"] or l["size"] else "")
             raise ValueError(f"'{label}' chỉ còn {l['stock']} cái")
-    total = sum(l["p"]["price"] * l["qty"] for l in lines)
+    total = sum(l["unit"] * l["qty"] for l in lines)
     for _ in range(6):  # mã đơn = số thứ tự tăng dần, UNIQUE nên không bao giờ trùng
         last = db.execute("SELECT value FROM settings WHERE key='last_seq'").fetchone()  # nhớ số cuối đã dùng => xóa đơn rồi cũng KHÔNG bị dùng lại mã cũ
         seq = max(db.execute("SELECT COALESCE(MAX(seq),0) FROM orders").fetchone()[0], int(last["value"]) if last else 0) + 1
@@ -53,7 +53,7 @@ def create_order(db, lines, info, idem):
     for l in lines:  # chụp lại giá/vốn/cân/màu/size/ảnh tại thời điểm đặt
         p = l["p"]
         db.execute("INSERT INTO order_items(order_code,product_id,name,qty,price,cost,ship_fee,kind,variant_id,color,size,image) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                   (code, p["id"], p["name"], l["qty"], p["price"], p["cost"], p["ship_fee"], p["kind"], l["vid"], l["color"], l["size"], l["image"]))
+                   (code, p["id"], p["name"], l["qty"], l["unit"], p["cost"], p["ship_fee"], p["kind"], l["vid"], l["color"], l["size"], l["image"]))
         if p["kind"] == "IN STOCK":
             if l["vid"]:
                 db.execute("UPDATE product_variants SET stock=stock-? WHERE id=?", (l["qty"], l["vid"]))
