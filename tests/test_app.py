@@ -26,7 +26,10 @@ class Flow(unittest.TestCase):
         self.assertIn("Xác nhận đơn hàng", k.post("/checkout/confirm", data={"_csrf": t, "name": "A", "phone": "0359934079", "address": "HCM"}).text)
         r1 = k.post("/checkout/place", data={"_csrf": t}); r2 = k.post("/checkout/place", data={"_csrf": t})  # bấm 2 lần
         code = r1.headers["Location"].split("/")[-1]; self.assertEqual(r2.headers["Location"].split("/")[-1], code)
-        pay = k.get(f"/pay/{code}").text; self.assertIn("Đang chờ thanh toán", pay); self.assertNotIn("Thanh toán thành công", pay)
+        pay = k.get(f"/pay/{code}").text; self.assertIn("Đang chờ thanh toán", pay); self.assertNotIn("Thanh toán thành công", pay); self.assertIn("Mình đã chuyển khoản", pay)
+        cl = k.post(f"/pay/{code}/claim", data={"_csrf": t}); self.assertEqual(cl.status_code, 302)  # khách bấm: hiện hoạt ảnh nhưng KHÔNG thành "đã thanh toán"
+        cp = k.get(f"/pay/{code}").text; self.assertIn("Đã ghi nhận chuyển khoản", cp); self.assertIn('class="st"', cp); self.assertNotIn("Thanh toán thành công", cp)
+        self.assertNotIn("Đã thanh toán 0", cp); self.assertEqual(app.test_client().post(f"/pay/{code}/claim", data={"_csrf": "x"}).status_code, 400)
         self.assertIn("Không tìm thấy", k.post("/tra-cuu", data={"_csrf": t, "q": code, "phone": "0900000000"}).text)  # sai SĐT
         self.assertIn("Lịch sử", k.post("/tra-cuu", data={"_csrf": t, "q": code, "phone": "0359934079"}).text)
         self.assertEqual(k.post("/webhook/sepay", json={}).status_code, 503)  # chưa có key => không xác nhận

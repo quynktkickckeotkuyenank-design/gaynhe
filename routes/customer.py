@@ -188,6 +188,15 @@ def pay_status(code):
     o = get_db().execute("SELECT pay_status FROM orders WHERE code=?", (code,)).fetchone() if mine(code) else None
     return jsonify(paid=bool(o and o["pay_status"] == "paid"))
 
+@bp.route("/pay/<code>/claim", methods=["POST"])
+def pay_claim(code):  # khách báo "mình đã chuyển khoản": chỉ GHI NHẬN để admin kiểm tra, KHÔNG đổi trạng thái thành đã thanh toán
+    db = get_db(); o = db.execute("SELECT pay_status, claimed_at FROM orders WHERE code=?", (code,)).fetchone()
+    if not o or not mine(code):
+        abort(404)
+    if o["pay_status"] != "paid" and not o["claimed_at"]:
+        db.execute("UPDATE orders SET claimed_at=datetime('now','localtime') WHERE code=?", (code,)); S.log(db, code, "Khách báo đã chuyển khoản (chưa xác minh, admin kiểm tra giao dịch)"); db.commit()
+    return redirect(url_for("customer.pay", code=code))
+
 @bp.route("/pay/<code>/bill", methods=["POST"])
 def pay_bill(code):  # bill gắn đúng mã đơn; chỉ để admin đối chiếu, KHÔNG tự xác nhận đã thanh toán
     db = get_db(); o = db.execute("SELECT bill FROM orders WHERE code=?", (code,)).fetchone()

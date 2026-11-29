@@ -57,3 +57,13 @@ body{font-weight:700}h1,h2,h3,.btn,.price{font-weight:800}
 .tbl.size{min-width:100%;text-align:center;font-size:14px}.tbl.size th{background:var(--blue);padding:8px 10px;white-space:nowrap}.tbl.size td{padding:8px 10px;text-align:center;border-bottom:1px solid #fff}
 .tbl.size tbody tr:nth-child(even){background:#fff8}.tbl.size th:first-child,.tbl.size td:first-child{position:sticky;left:0;background:var(--butter);font-weight:800}
 #sc table{border-collapse:collapse;margin:4px 0}#sc td,#sc th{padding:2px}#sc table input{width:92px;padding:6px 8px;margin:0}#sc .x{border:0;background:none;cursor:pointer;color:#c0504d;position:static}
+/* ===== Hoạt ảnh tích xanh + sao búng ra ===== */
+.okbox{text-align:center;padding:8px 0}.burst{position:relative;width:110px;height:110px;margin:0 auto 6px}
+.chk{width:110px;height:110px;overflow:visible;animation:pop .6s .45s cubic-bezier(.3,1.6,.5,1) both}
+.chk .bg{fill:#e3f6e7;opacity:0;animation:fade .4s .35s forwards}.chk .ring{fill:none;stroke:#7ed68f;stroke-width:3;stroke-linecap:round;stroke-dasharray:152;stroke-dashoffset:152;transform:rotate(-90deg);transform-origin:center;animation:draw .65s ease forwards}
+.chk .tickp{fill:none;stroke:#4fb868;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:36;stroke-dashoffset:36;animation:draw .4s .6s ease forwards}
+.st{position:absolute;left:50%;top:50%;font-size:16px;color:#f5c542;opacity:0;pointer-events:none;animation:spark 1.1s .75s ease-out forwards}
+.st:nth-child(3n+2){color:#f6a6bd;font-size:13px}.st:nth-child(3n+3){color:#8ccbea;font-size:11px}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes spark{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-34px) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-82px) rotate(200deg) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.chk,.chk .bg,.chk .ring,.chk .tickp{animation:none;opacity:1;stroke-dashoffset:0}.st{display:none}}

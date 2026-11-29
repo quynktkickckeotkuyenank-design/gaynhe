@@ -33,7 +33,7 @@ Sản phẩm squishy có thể bị xẹp nhẹ trong quá trình vận chuyển
 Nếu có bất kỳ vấn đề nào, đừng ngần ngại nhắn shop để được hỗ trợ nhanh chóng và tận tình nhé
 Mọi người hãy giữ gìn sản phẩm cẩn thận, tránh để gần nhiệt cao, ẩm ướt hoặc vật sắc nhọn nhé ạ"""
 # Cột thêm sau này: tự thêm vào database cũ (có sao lưu trước), KHÔNG mất dữ liệu
-MIGRATE = [("products", "keywords", "TEXT DEFAULT ''"), ("products", "size_chart", "TEXT"), ("orders", "seq", "INTEGER"), ("orders", "transfer_content", "TEXT"), ("orders", "bill", "TEXT"),
+MIGRATE = [("products", "keywords", "TEXT DEFAULT ''"), ("products", "size_chart", "TEXT"), ("orders", "seq", "INTEGER"), ("orders", "transfer_content", "TEXT"), ("orders", "bill", "TEXT"), ("orders", "claimed_at", "TEXT"),
            ("order_items", "variant_id", "INTEGER"), ("order_items", "color", "TEXT DEFAULT ''"), ("order_items", "size", "TEXT DEFAULT ''"), ("order_items", "image", "TEXT"),
            ("reviews", "rating", "INTEGER"), ("reviews", "order_code", "TEXT"), ("reviews", "hidden", "INTEGER DEFAULT 0"), ("reviews", "verified", "INTEGER DEFAULT 0")]
 DEFAULTS = {

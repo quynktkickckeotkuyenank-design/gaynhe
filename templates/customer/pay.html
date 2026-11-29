@@ -1,6 +1,10 @@
 {% extends "customer/base.html" %}{% block body %}<div class="card">
-{% if o.pay_status == 'paid' %}<div class="ok"><div class="tick">✓</div><h2>Thanh toán thành công</h2><p>Mã đơn: <b>{{ o.code }}</b><br>Đã thanh toán: <b>{{ (o.paid_amount or o.total)|vnd }}</b></p>{% if o.status == 'cho_xac_nhan' %}<small>Đơn đang chờ xác nhận</small>{% endif %}</div>
-{% else %}<h2>Đang chờ thanh toán</h2><img class="qr" src="{{ qr }}" alt="QR thanh toán"><p>Ngân hàng: <b>{{ bank.name }}</b><br>Số tài khoản: <b>{{ bank.acc }}</b><br>Chủ tài khoản: <b>{{ bank.owner }}</b><br>Số tiền: <b>{{ o.total|vnd }}</b><br>Nội dung chuyển khoản: <b id="tc">{{ content }}</b> <button type="button" class="btn sm" id="copytc">Sao chép nội dung chuyển khoản</button></p>
-<small>Giữ nguyên nội dung này để shop đối chiếu đúng đơn. Trang tự cập nhật khi shop xác nhận đã nhận tiền. Nhớ lưu mã đơn <b>{{ o.code }}</b> để tra cứu.</small>
-<form method="post" action="{{ url_for('customer.pay_bill', code=o.code) }}" enctype="multipart/form-data" class="fld">{{ csrf() }}<label>Gửi ảnh bill (nếu muốn):</label><input type="file" name="bill" accept="image/*" required><button class="btn sm">Gửi bill</button></form>
+{% if o.pay_status == 'paid' %}{% with title="Thanh toán thành công" %}{% include "customer/_success.html" %}{% endwith %}
+<p>Mã đơn: <b>{{ o.code }}</b><br>Đã thanh toán: <b>{{ (o.paid_amount or o.total)|vnd }}</b></p>{% if o.status == 'cho_xac_nhan' %}<small>Đơn đang chờ xác nhận</small>{% endif %}
+{% elif o.claimed_at %}{% with title="Đã ghi nhận chuyển khoản" %}{% include "customer/_success.html" %}{% endwith %}
+<p>Mã đơn: <b>{{ o.code }}</b><br>Số tiền: <b>{{ o.total|vnd }}</b></p><p>Cảm ơn bạn nha! Shop sẽ kiểm tra giao dịch và xác nhận đơn sớm nhất.</p><small>Đơn đang chờ xác nhận</small>
+<details style="margin-top:10px;text-align:left"><summary>Xem lại thông tin chuyển khoản</summary>{% include "customer/_bank.html" %}</details>
+<script>setInterval(()=>fetch("{{ url_for('customer.pay_status', code=o.code) }}").then(r=>r.json()).then(j=>{if(j.paid)location.reload()}),5000)</script>
+{% else %}<h2>Đang chờ thanh toán</h2>{% include "customer/_bank.html" %}
+<form method="post" action="{{ url_for('customer.pay_claim', code=o.code) }}">{{ csrf() }}<button class="btn" style="margin-top:10px">Mình đã chuyển khoản</button></form>
 <script>setInterval(()=>fetch("{{ url_for('customer.pay_status', code=o.code) }}").then(r=>r.json()).then(j=>{if(j.paid)location.reload()}),5000)</script>{% endif %}</div>{% endblock %}
