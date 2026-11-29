@@ -1,12 +1,15 @@
 """Giao diện ADMIN (đăng nhập bằng biến môi trường ADMIN_PASSWORD)."""
-import hmac, os, time, uuid
+import hmac, json, os, time, uuid
 from functools import wraps
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
 from werkzeug.utils import secure_filename
 import config
 from db import get_db, setting, set_setting
 from integrations import sepay, spx
-from services import orders as S, pricing, reports
+import sqlite3
+from services import orders as S, pricing, reports, sizechart
+from services.uploads import save_image, drop_file
+from services.search import norm
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 _fails = {}
@@ -16,21 +19,6 @@ def admin_required(f):
     def w(*a, **k):
         return f(*a, **k) if session.get("admin") else redirect(url_for("admin.login"))
     return w
-
-def save_image(fs):
-    ext = os.path.splitext(secure_filename(fs.filename or ""))[1].lower()
-    if ext not in config.ALLOWED_EXT:
-        return None
-    name = uuid.uuid4().hex + ext
-    os.makedirs(config.UPLOAD_DIR, exist_ok=True)
-    fs.save(os.path.join(config.UPLOAD_DIR, name))
-    return name
-
-def drop_file(name):
-    try:
-        os.remove(os.path.join(config.UPLOAD_DIR, name))
-    except (OSError, TypeError):
-        pass
 
 def prices():
     return float(setting("rate", 4000)), int(setting("per_kg", 33000)), int(setting("default_fee", 4000)), float(setting("markup", 1.2))
@@ -72,7 +60,11 @@ def expense():
 @bp.route("/orders")
 @admin_required
 def orders():
-    return render_template("admin/orders.html", orders=get_db().execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall(), ST=S.STATUS)
+    q = request.args.get("q", "").strip(); rows = get_db().execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
+    if q:  # tìm theo mã đơn, tên (có/không dấu), SĐT, nội dung chuyển khoản
+        nq, dq = norm(q), S.norm_phone(q)
+        rows = [o for o in rows if nq in norm(o["name"]) or nq in norm(o["code"]) or nq in norm(o["transfer_content"]) or (dq and (dq in (o["phone"] or "") or dq.lstrip("0") == o["code"].lstrip("0")))]
+    return render_template("admin/orders.html", orders=rows, ST=S.STATUS, q=q)
 
 @bp.route("/orders/bulk", methods=["POST"])
 @admin_required
@@ -112,6 +104,95 @@ def order(code):
     return render_template("admin/order.html", o=o, items=items, ST=S.STATUS, events=db.execute("SELECT * FROM order_events WHERE order_code=? ORDER BY id DESC", (code,)).fetchall(),
                            spx_ok=spx.is_connected(), est_fee=sum(i["ship_fee"] * i["qty"] for i in items))
 
+# ---------- Màu sắc / size / tồn kho theo biến thể ----------
+@bp.route("/products/<int:pid>/colors", methods=["POST"])
+@admin_required
+def colors(pid):
+    db = get_db(); f = request.form; do = f.get("do"); name = f.get("name", "").replace("|", "").strip()[:30]
+    fs = request.files.get("image"); img = save_image(fs) if fs and fs.filename else None
+    hexv = (f.get("hex") or "#ffffff")[:7]
+    try:
+        if do == "add" and name:
+            db.execute("INSERT INTO product_colors(product_id,name,hex,image) VALUES(?,?,?,?)", (pid, name, hexv, img))
+        elif do in ("save", "del"):
+            c = db.execute("SELECT * FROM product_colors WHERE id=? AND product_id=?", (f.get("id", type=int), pid)).fetchone()
+            if c and do == "save":
+                nn = name or c["name"]
+                db.execute("UPDATE product_colors SET name=?, hex=?, image=COALESCE(?,image) WHERE id=?", (nn, hexv, img, c["id"]))
+                if nn != c["name"]: db.execute("UPDATE product_variants SET color=? WHERE product_id=? AND color=?", (nn, pid, c["name"]))
+                if img and c["image"]: drop_file(c["image"])
+            elif c:
+                drop_file(c["image"]); db.execute("DELETE FROM product_variants WHERE product_id=? AND color=?", (pid, c["name"])); db.execute("DELETE FROM product_colors WHERE id=?", (c["id"],))
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback(); drop_file(img); flash("Tên màu bị trùng")
+    return redirect(url_for("admin.product", pid=pid))
+
+@bp.route("/products/<int:pid>/variants", methods=["POST"])
+@admin_required
+def variants(pid):
+    db = get_db(); f = request.form; do = request.args.get("do") or f.get("do")
+    if do == "add":
+        sizes = [s.strip()[:20] for s in f.get("sizes", "").split(",") if s.strip()] or [""]
+        color, stock = f.get("color", ""), max(0, f.get("stock", 0, type=int))
+        names = [c["name"] for c in db.execute("SELECT name FROM product_colors WHERE product_id=? ORDER BY id", (pid,))] if color == "*" else [color]
+        if not any(names) and sizes == [""]:
+            flash("Chọn màu hoặc nhập size")
+        for col in names:
+            for s in sizes:
+                if col or s: db.execute("INSERT OR IGNORE INTO product_variants(product_id,color,size,stock) VALUES(?,?,?,?)", (pid, col, s, stock))
+    elif do == "save":
+        for k, v in f.items():
+            if k.startswith("stock_") and k[6:].isdigit() and v.lstrip("-").isdigit():
+                db.execute("UPDATE product_variants SET stock=? WHERE id=? AND product_id=?", (max(0, int(v)), int(k[6:]), pid))
+    elif do == "del":
+        db.execute("DELETE FROM product_variants WHERE id=? AND product_id=?", (request.args.get("id", type=int), pid))
+    db.commit(); return redirect(url_for("admin.product", pid=pid))
+
+# ---------- Bảng size ----------
+@bp.route("/products/<int:pid>/sizechart", methods=["POST"])
+@admin_required
+def sizechart_save(pid):
+    db = get_db(); f = request.form; do = f.get("do")
+    try:
+        if do == "clear":
+            db.execute("UPDATE products SET size_chart=NULL WHERE id=?", (pid,)); flash("Đã xóa bảng size của sản phẩm này")
+        elif do == "apply":  # chép mẫu vào ĐÚNG sản phẩm này, không đụng sản phẩm khác
+            t = db.execute("SELECT data FROM size_templates WHERE id=?", (f.get("tid", type=int),)).fetchone()
+            if t: db.execute("UPDATE products SET size_chart=? WHERE id=?", (t["data"], pid)); flash("Đã áp mẫu, bạn chỉnh số liệu rồi bấm Lưu")
+        else:
+            data = json.dumps(sizechart.validate(f.get("data")), ensure_ascii=False)
+            if do == "template":
+                name = f.get("tname", "").strip()[:60]
+                if not name: flash("Đặt tên cho mẫu bảng size"); return redirect(url_for("admin.product", pid=pid))
+                db.execute("INSERT INTO size_templates(name,data) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET data=excluded.data", (name, data)); flash("Đã lưu mẫu bảng size")
+            else:
+                db.execute("UPDATE products SET size_chart=? WHERE id=?", (data, pid)); flash("Đã lưu bảng size")
+        db.commit()
+    except ValueError as e:
+        flash(str(e))
+    return redirect(url_for("admin.product", pid=pid))
+
+@bp.route("/size-templates/<int:tid>/delete", methods=["POST"])
+@admin_required
+def size_template_delete(tid):
+    db = get_db(); db.execute("DELETE FROM size_templates WHERE id=?", (tid,)); db.commit()
+    return redirect(request.referrer or url_for("admin.products"))
+
+# ---------- Quản lý đánh giá của khách ----------
+@bp.route("/reviews")
+@admin_required
+def reviews():
+    db = get_db()
+    rows = db.execute("SELECT r.*, p.name AS pname FROM reviews r JOIN products p ON p.id=r.product_id ORDER BY r.id DESC").fetchall()
+    top = db.execute("SELECT p.id, p.name, COUNT(r.id) n, ROUND(AVG(r.rating),1) a FROM reviews r JOIN products p ON p.id=r.product_id WHERE r.hidden=0 GROUP BY p.id ORDER BY n DESC LIMIT 5").fetchall()
+    return render_template("admin/reviews.html", rows=rows, top=top)
+
+@bp.route("/reviews/<int:rid>/hide", methods=["POST"])
+@admin_required
+def review_hide(rid):  # ẩn/hiện, không xóa đánh giá hợp lệ
+    db = get_db(); db.execute("UPDATE reviews SET hidden=1-hidden WHERE id=?", (rid,)); db.commit(); return redirect(url_for("admin.reviews"))
+
 # ---------- Danh mục ----------
 @bp.route("/categories", methods=["GET", "POST"])
 @admin_required
@@ -147,7 +228,7 @@ def product(pid=None):
     if pid and not p:
         return redirect(url_for("admin.products"))
     if request.method == "POST":
-        f = request.form; name, desc = f.get("name", "").strip(), f.get("description", "").strip()
+        f = request.form; name, desc, kw = f.get("name", "").strip(), f.get("description", "").strip(), f.get("keywords", "").strip()[:200]
         newcat, cid = f.get("new_category", "").strip(), f.get("category_id", type=int)
         if newcat:  # tạo phân loại mới = tạo danh mục mới (không trùng)
             r = db.execute("SELECT id FROM categories WHERE name=?", (newcat,)).fetchone()
@@ -160,21 +241,27 @@ def product(pid=None):
             flash("Thiếu: tên, phân loại, mô tả hoặc trạng thái"); return redirect(request.url)
         s = pricing.suggest(cny, rate, kg, per_kg, dfee, mk)
         price = s["price"] if (not f.get("price") or f.get("reprice")) else int(f["price"])
-        vals = (name, cid, cny, s["cost"], kg, s["ship_fee"], price, stock, f["kind"], desc)
+        vals = (name, cid, cny, s["cost"], kg, s["ship_fee"], price, stock, f["kind"], desc, kw)
         if p:
-            db.execute("UPDATE products SET name=?,category_id=?,cny=?,cost=?,kg=?,ship_fee=?,price=?,stock=?,kind=?,description=? WHERE id=?", vals + (pid,))
+            db.execute("UPDATE products SET name=?,category_id=?,cny=?,cost=?,kg=?,ship_fee=?,price=?,stock=?,kind=?,description=?,keywords=? WHERE id=?", vals + (pid,))
         else:
-            pid = db.execute("INSERT INTO products(name,category_id,cny,cost,kg,ship_fee,price,stock,kind,description) VALUES(?,?,?,?,?,?,?,?,?,?)", vals).lastrowid
+            pid = db.execute("INSERT INTO products(name,category_id,cny,cost,kg,ship_fee,price,stock,kind,description,keywords) VALUES(?,?,?,?,?,?,?,?,?,?,?)", vals).lastrowid
         n = db.execute("SELECT COALESCE(MAX(sort),0) m FROM product_images WHERE product_id=?", (pid,)).fetchone()["m"]
         for fs in request.files.getlist("images"):
             if fs and fs.filename and (nm := save_image(fs)):
                 n += 1; db.execute("INSERT INTO product_images(product_id,filename,sort) VALUES(?,?,?)", (pid, nm, n))
+        if not p and f.get("size_template", type=int):  # sản phẩm mới chọn mẫu bảng size: chép dữ liệu mẫu sang RIÊNG sản phẩm này
+            t = db.execute("SELECT data FROM size_templates WHERE id=?", (f.get("size_template", type=int),)).fetchone()
+            if t: db.execute("UPDATE products SET size_chart=? WHERE id=?", (t["data"], pid))
         db.commit(); flash("Đã lưu sản phẩm")
         return redirect(url_for("admin.product", pid=pid))
-    ctx = dict(p=p, cats=db.execute("SELECT * FROM categories ORDER BY name").fetchall(), rate=rate, per_kg=per_kg, dfee=dfee, mk=mk, imgs=[], revs=[])
+    ctx = dict(p=p, cats=db.execute("SELECT * FROM categories ORDER BY name").fetchall(), rate=rate, per_kg=per_kg, dfee=dfee, mk=mk, imgs=[], revs=[], colors=[], variants=[], chart=None, presets=sizechart.PRESETS, tpls=db.execute("SELECT id,name FROM size_templates ORDER BY name").fetchall())
     if p:
         ctx["imgs"] = db.execute("SELECT * FROM product_images WHERE product_id=? ORDER BY sort,id", (pid,)).fetchall()
-        ctx["revs"] = db.execute("SELECT * FROM reviews WHERE product_id=? ORDER BY id DESC", (pid,)).fetchall()
+        ctx["revs"] = db.execute("SELECT * FROM reviews WHERE product_id=? AND order_code IS NULL ORDER BY id DESC", (pid,)).fetchall()
+        ctx["chart"] = sizechart.load(p["size_chart"])
+        ctx["colors"] = db.execute("SELECT * FROM product_colors WHERE product_id=? ORDER BY id", (pid,)).fetchall()
+        ctx["variants"] = db.execute("SELECT * FROM product_variants WHERE product_id=? ORDER BY color,id", (pid,)).fetchall()
     return render_template("admin/product.html", **ctx)
 
 @bp.route("/products/<int:pid>/toggle", methods=["POST"])
@@ -213,7 +300,7 @@ def product_img(pid, iid, act):
 @admin_required
 def review_add(pid):
     db = get_db(); f = request.form; img = save_image(request.files["image"]) if request.files.get("image") and request.files["image"].filename else None
-    db.execute("INSERT INTO reviews(product_id,name,content,image) VALUES(?,?,?,?)", (pid, f.get("name", "")[:60], f.get("content", "")[:1000], img)); db.commit()
+    db.execute("INSERT INTO reviews(product_id,name,content,image,rating) VALUES(?,?,?,?,?)", (pid, f.get("name", "")[:60], f.get("content", "")[:1000], img, f.get("rating", 5, type=int) if f.get("rating", 5, type=int) in (1, 2, 3, 4, 5) else 5)); db.commit()
     return redirect(url_for("admin.product", pid=pid))
 
 @bp.route("/reviews/<int:rid>/<act>", methods=["POST"])
@@ -261,6 +348,7 @@ def map_page():
             ("Đơn hàng (tick chọn, hoàn thành)", "admin.orders", "routes/admin.py (orders) + templates/admin/orders.html"),
             ("Sản phẩm, ảnh, review, giá nhập", "admin.products", "routes/admin.py (product) + templates/admin/product.html"),
             ("Công thức giá & tiền cân", "admin.settings", "services/pricing.py (công thức) + Cài đặt (tỉ giá)"),
+            ("Đánh giá của khách (ẩn/hiện, top sản phẩm)", "admin.reviews", "routes/admin.py (reviews) + templates/admin/reviews.html"),
             ("Danh mục sản phẩm", "admin.categories", "routes/admin.py (categories) + templates/admin/categories.html"),
             ("Rule mua hàng, social, ngân hàng", "admin.settings", "Admin > Cài đặt (lưu trong database)"),
             ("Kết nối thanh toán (SePay/VietQR)", "admin.connect|payment", "integrations/sepay.py + integrations/vietqr.py + routes/webhook.py"),

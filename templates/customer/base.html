@@ -1,8 +1,10 @@
 <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}NOOPISHOP{% endblock %}</title>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head><body>
-<header><a href="/" style="text-decoration:none"><h1>NOOPISHOP</h1></a><div><a class="btn sm" href="{{ url_for('customer.track') }}">Tra cứu đơn hàng</a> <a class="btn sm" href="{{ url_for('customer.cart') }}">Giỏ hàng ({{ cart_count }})</a></div></header>
+<header><a href="/" style="text-decoration:none"><h1>NOOPISHOP</h1></a><div><a class="btn sm" href="#" id="rulesBtn">Lưu ý mua hàng</a> <a class="btn sm" href="{{ url_for('customer.track') }}">Tra cứu đơn hàng</a> <a class="btn sm" href="{{ url_for('customer.cart') }}">Giỏ hàng ({{ cart_count }})</a></div></header>
+<form class="searchbar" action="{{ url_for('customer.find') }}" method="get" autocomplete="off"><button class="go" aria-label="Tìm kiếm">🔍</button><input id="q" name="q" value="{{ q or '' }}" placeholder="Tìm kiếm sản phẩm bạn yêu thích..." maxlength="80"><button type="button" id="qclear" class="clr" aria-label="Xóa từ khóa" style="display:{{ 'block' if q else 'none' }}">✕</button><div id="sugg"></div></form>
 {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
 <main class="wrap">{% block body %}{% endblock %}</main>
 <footer>{% for n, u in socials %}<a href="{{ u }}" target="_blank" rel="noopener">{{ n }}</a>{% endfor %}<br><a class="btn sm" href="{{ zalo }}" target="_blank" rel="noopener">Liên hệ Zalo</a></footer>
+<div class="modal" id="rulesModal"><div class="box"><button class="x" data-close aria-label="Đóng">✕</button>{% for r in rules %}<div class="pill">{{ r }}</div>{% endfor %}<button class="btn" data-close>Mình đã đọc rồi nha</button></div></div>
 <script src="{{ url_for('static', filename='js/shop.js') }}"></script></body></html>

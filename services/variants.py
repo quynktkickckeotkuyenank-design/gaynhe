@@ -1,0 +1,25 @@
+"""Màu sắc / size / tồn kho theo từng biến thể."""
+
+def has(db, pid):
+    return bool(db.execute("SELECT 1 FROM product_variants WHERE product_id=?", (pid,)).fetchone())
+
+def find(db, pid, color, size):
+    return db.execute("SELECT * FROM product_variants WHERE product_id=? AND color=? AND size=?", (pid, color, size)).fetchone()
+
+def color_image(db, pid, color):
+    r = db.execute("SELECT image FROM product_colors WHERE product_id=? AND name=?", (pid, color)).fetchone()
+    return r["image"] if r else None
+
+def options(db, pid, url_of, enforce):
+    vs = db.execute("SELECT * FROM product_variants WHERE product_id=? ORDER BY id", (pid,)).fetchall()
+    if not vs:
+        return None
+    colors = {r["name"]: r for r in db.execute("SELECT * FROM product_colors WHERE product_id=?", (pid,))}
+    groups = {}
+    for v in vs:
+        groups.setdefault(v["color"], []).append({"id": v["id"], "size": v["size"], "stock": v["stock"]})
+    out = []
+    for name, items in groups.items():
+        c = colors.get(name)
+        out.append({"name": name, "hex": c["hex"] if c else "", "image": url_of(c["image"]) if c and c["image"] else None, "items": items})
+    return {"groups": out, "has_color": any(g["name"] for g in out), "has_size": any(i["size"] for g in out for i in g["items"]), "enforce": enforce}

@@ -31,7 +31,9 @@ def create_app():
     def common():
         socials = [tuple(l.split("|", 1)) for l in db.setting("social").splitlines() if "|" in l]
         zalo = next((u for n, u in socials if n.lower() == "zalo"), "https://zalo.me/0359934079")
-        return dict(cart_count=sum(session.get("cart", {}).values()), socials=socials, zalo=zalo)
+        head = ["Hàng PRE-ORDER về trong 10–17 ngày nha.", "Mua số lượng lớn vui lòng inbox riêng để nhận giá ưu đãi."]
+        rules = head + [r for r in db.setting("rules").splitlines() if r.strip()]
+        return dict(rules=rules, cart_count=sum(session.get("cart", {}).values()), socials=socials, zalo=zalo)
 
     for bp in (customer.bp, admin.bp, webhook.bp):
         app.register_blueprint(bp)

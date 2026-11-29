@@ -20,3 +20,17 @@
 | SePay | `integrations/sepay.py` + `routes/webhook.py` |
 | Bảng dữ liệu | `db.py` (xem DATABASE.md) |
 | Web cũ (HTML thuần) | `legacy_static/` (chỉ để tham khảo, web không dùng) |
+
+## Bổ sung (tìm kiếm, màu/size, review, nội dung chuyển khoản)
+| Muốn sửa | File |
+|---|---|
+| Font chữ | `templates/customer/base.html` + `templates/admin/base.html` (dòng `<link>` Google Fonts) và cuối `static/css/style.css` (`--fh`, `--fb`) |
+| Popup "Lưu ý mua hàng" (rule) | `templates/customer/base.html` (khung) + `static/js/shop.js` (cách hiện/tắt); nội dung rule: Admin > Cài đặt |
+| Dòng "Nếu có thắc mắc cần tư vấn…" dưới sản phẩm | `templates/customer/_hint.html` |
+| Thanh tìm kiếm / cách tìm | giao diện: `base.html`; thuật toán (bỏ dấu, từ khóa): `services/search.py`; trang kết quả: `templates/customer/search.html` |
+| Màu, size, tồn kho theo biến thể | admin: `routes/admin.py` (colors, variants) + `templates/admin/product.html`; khách: `services/variants.py` + `static/js/shop.js` (khối "Chọn màu / size") |
+| Review của khách, điều kiện được đánh giá | `routes/customer.py` (hàm review); quản lý: `routes/admin.py` (reviews) + `templates/admin/reviews.html` |
+| Mã đơn tăng dần + nội dung chuyển khoản TENKH_SDT_MADON | `services/orders.py` (create_order, transfer_content) |
+| Trang thanh toán, nút sao chép, gửi bill | `templates/customer/pay.html` + `routes/customer.py` (pay, pay_bill) |
+| Lưu ảnh (review, bill, màu) | `services/uploads.py` |
+| Bảng size (quần áo, nón, giày, tùy chỉnh), mẫu bảng size | dữ liệu/kiểm tra: `services/sizechart.py` (cả các mẫu khởi tạo `PRESETS`); trình sửa của admin: `static/js/sizechart.js` + khối "Bảng size" trong `templates/admin/product.html`; route: `routes/admin.py` (sizechart_save); popup khách: `templates/customer/product.html` + `static/js/shop.js` |

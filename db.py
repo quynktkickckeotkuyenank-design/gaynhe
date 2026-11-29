@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS orders(code TEXT PRIMARY KEY, created_at TEXT DEFAULT
 CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY AUTOINCREMENT, order_code TEXT REFERENCES orders(code), product_id INTEGER, name TEXT, qty INTEGER, price INTEGER, cost INTEGER, ship_fee INTEGER, kind TEXT);
 CREATE TABLE IF NOT EXISTS order_events(id INTEGER PRIMARY KEY AUTOINCREMENT, order_code TEXT, at TEXT, text TEXT);
 CREATE TABLE IF NOT EXISTS pay_tx(tx_id TEXT PRIMARY KEY, order_code TEXT, amount INTEGER, at TEXT DEFAULT (datetime('now','localtime')));
+CREATE TABLE IF NOT EXISTS product_colors(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER REFERENCES products(id) ON DELETE CASCADE, name TEXT NOT NULL COLLATE NOCASE, hex TEXT DEFAULT '#ffffff', image TEXT, UNIQUE(product_id, name));
+CREATE TABLE IF NOT EXISTS product_variants(id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER REFERENCES products(id) ON DELETE CASCADE, color TEXT DEFAULT '', size TEXT DEFAULT '', stock INTEGER DEFAULT 0, UNIQUE(product_id, color, size));
+CREATE TABLE IF NOT EXISTS size_templates(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, data TEXT);
 CREATE TABLE IF NOT EXISTS expenses(id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, note TEXT, amount INTEGER);
 """
 # Rule mua hàng lấy từ nội dung đã có trên web cũ (sửa trong Admin > Cài đặt)
@@ -29,6 +32,10 @@ Shop sẽ đóng gói và giao hàng trong thời gian sớm nhất. Vui lòng k
 Sản phẩm squishy có thể bị xẹp nhẹ trong quá trình vận chuyển, bạn có thể bóp nhẹ để phục hồi lại nha!
 Nếu có bất kỳ vấn đề nào, đừng ngần ngại nhắn shop để được hỗ trợ nhanh chóng và tận tình nhé
 Mọi người hãy giữ gìn sản phẩm cẩn thận, tránh để gần nhiệt cao, ẩm ướt hoặc vật sắc nhọn nhé ạ"""
+# Cột thêm sau này: tự thêm vào database cũ (có sao lưu trước), KHÔNG mất dữ liệu
+MIGRATE = [("products", "keywords", "TEXT DEFAULT ''"), ("products", "size_chart", "TEXT"), ("orders", "seq", "INTEGER"), ("orders", "transfer_content", "TEXT"), ("orders", "bill", "TEXT"),
+           ("order_items", "variant_id", "INTEGER"), ("order_items", "color", "TEXT DEFAULT ''"), ("order_items", "size", "TEXT DEFAULT ''"), ("order_items", "image", "TEXT"),
+           ("reviews", "rating", "INTEGER"), ("reviews", "order_code", "TEXT"), ("reviews", "hidden", "INTEGER DEFAULT 0"), ("reviews", "verified", "INTEGER DEFAULT 0")]
 DEFAULTS = {
     "rate": "4000", "markup": "1.2", "per_kg": "33000", "default_fee": "4000", "rules": RULES,
     "social": "Facebook|https://www.facebook.com/share/1LLTvYyDj4/?mibextid=wwXIfr\nInstagram|https://www.instagram.com/winenieeeee_?knvt=MXRsZ204dms5Z3RoZw%3D%3D&utm_source=qr\nThreads|https://www.threads.com/@winenieeeee_?igshid=NTc4MTIwNjQ2YQ==\nZalo|https://zalo.me/0359934079",
@@ -51,6 +58,15 @@ def init_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     c = sqlite3.connect(DB_PATH)
     c.executescript(SCHEMA)
+    todo = [(tb, col, ddl) for tb, col, ddl in MIGRATE if col not in [r[1] for r in c.execute(f"PRAGMA table_info({tb})")]]
+    if todo and c.execute("SELECT COUNT(*) FROM orders").fetchone()[0] + c.execute("SELECT COUNT(*) FROM products").fetchone()[0] > 0:
+        import time
+        bd = os.path.join(os.path.dirname(DB_PATH), "backups"); os.makedirs(bd, exist_ok=True)
+        b = sqlite3.connect(os.path.join(bd, time.strftime("truoc-nang-cap-%Y%m%d-%H%M%S.db"))); c.backup(b); b.close()
+    for tb, col, ddl in todo:
+        c.execute(f"ALTER TABLE {tb} ADD COLUMN {col} {ddl}")
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_review ON reviews(order_code, product_id) WHERE order_code IS NOT NULL")
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_seq ON orders(seq) WHERE seq IS NOT NULL")
     for k, v in DEFAULTS.items():
         c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)", (k, v))
     c.commit(); c.close()

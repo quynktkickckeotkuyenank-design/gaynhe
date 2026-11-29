@@ -1,9 +1,3 @@
 {% extends "customer/base.html" %}{% block body %}
-<section class="rules">{% for r in rules %}<div class="pill">{{ r }}</div>{% endfor %}</section>
 <nav class="cats"><a class="chip {{ 'on' if not cur }}" href="/">Tất cả</a>{% for c in cats %}<a class="chip {{ 'on' if cur == c.id }}" href="/?c={{ c.id }}">{{ c.name }}</a>{% endfor %}</nav>
-<div class="grid">{% for p in products %}<div class="card">
-<a href="{{ url_for('customer.product', pid=p.id) }}" style="text-decoration:none"><div class="pimg">{% if p.cover %}<img src="{{ url_for('static', filename='uploads/' + p.cover) }}" alt="">{% else %}🧸{% endif %}</div><h3>{{ p.name }}</h3></a>
-<span class="tag {{ 'pre' if p.kind == 'PRE-ORDER' }}">{{ p.kind }}</span><div class="price">{{ p.price|vnd }}</div>
-<form method="post" action="{{ url_for('customer.cart_add') }}">{{ csrf() }}<input type="hidden" name="pid" value="{{ p.id }}">{% include "customer/_qty.html" %}
-<button class="btn" {{ 'disabled' if p.kind == 'IN STOCK' and p.stock <= 0 }}>{{ 'Hết hàng' if p.kind == 'IN STOCK' and p.stock <= 0 else 'Thêm vào giỏ' }}</button></form></div>
-{% else %}<p>Chưa có sản phẩm nào</p>{% endfor %}</div>{% endblock %}
+<div class="grid">{% for p in products %}{% include "customer/_card.html" %}{% else %}<p>Chưa có sản phẩm nào</p>{% endfor %}</div>{% endblock %}

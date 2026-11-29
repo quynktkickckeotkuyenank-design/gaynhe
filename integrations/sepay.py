@@ -14,5 +14,6 @@ def verify(headers):
     return bool(k) and hmac.compare_digest(got, "Apikey " + k)
 
 def find_code(text):
-    m = re.search(r"NP[A-Z0-9]{5}", (text or "").upper())
+    # mã đơn mới = 6 chữ số (vd 000125) đứng riêng; vẫn nhận mã cũ dạng NPxxxxx
+    m = re.search(r"NP[A-Z0-9]{5}|(?<!\d)\d{6}(?!\d)", (text or "").upper())
     return m.group(0) if m else None

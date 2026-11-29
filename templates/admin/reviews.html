@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% block body %}<h2>Đánh giá của khách</h2>
+<h3>Sản phẩm được đánh giá nhiều nhất</h3>{% for t in top %}<div class="ocard">{{ t.name }} · {{ t.n }} đánh giá · ★ {{ t.a }}</div>{% else %}<p>Chưa có</p>{% endfor %}
+<h3>Tất cả đánh giá</h3>{% for r in rows %}<div class="ocard {{ 'no' if r.hidden }}"><b>{{ r.pname }}</b> · {{ r.name }} · {{ ('★' * r.rating) if r.rating }} · {{ r.created_at[:16] }}{% if r.order_code %} · đơn {{ r.order_code }} (đã mua){% else %} · admin thêm{% endif %}{% if r.hidden %} · ĐANG ẨN{% endif %}<br>{{ r.content }}{% if r.image %}<br><img class="thumb" src="{{ url_for('static', filename='uploads/' + r.image) }}" alt="">{% endif %}
+<form class="inline" method="post" action="{{ url_for('admin.review_hide', rid=r.id) }}">{{ csrf() }}<button class="btn sm">{{ 'Hiện lại' if r.hidden else 'Ẩn (gỡ vi phạm)' }}</button></form></div>{% else %}<p>Chưa có đánh giá</p>{% endfor %}{% endblock %}

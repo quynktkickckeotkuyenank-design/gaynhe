@@ -1,0 +1,2 @@
+{% extends "customer/base.html" %}{% block body %}<h2>Kết quả cho "{{ q }}"</h2>
+{% if products %}<div class="grid">{% for p in products %}{% include "customer/_card.html" %}{% endfor %}</div>{% else %}<p>Không tìm thấy sản phẩm phù hợp</p>{% endif %}{% endblock %}
